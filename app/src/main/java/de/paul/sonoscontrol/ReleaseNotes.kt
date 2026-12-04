@@ -43,6 +43,22 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
+        version = "1.4.1",
+        date = "4. Dezember 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Speaker-Auswahl",
+                listOf(
+                    "War ein Speaker kurz weg (Strom aus, Neustart) und ist wieder da, steht er von selbst " +
+                        "wieder in der Auswahl auf dem Homescreen. Bisher tauchte er erst nach „Speaker-Liste " +
+                        "aktualisieren“ in den Einstellungen wieder auf.",
+                    "Ist gerade kein freigegebener Speaker erreichbar, steht auf dem Homescreen „Gerade ist kein " +
+                        "Speaker erreichbar“ statt „Es sind noch keine Speaker freigegeben“."
+                )
+            )
+        )
+    ),
+    Release(
         version = "1.4.0",
         date = "15. November 2026",
         sections = listOf(

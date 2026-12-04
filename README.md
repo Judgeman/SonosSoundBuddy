@@ -42,6 +42,15 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
   - Ist in den Settings nur **ein** Speaker freigegeben, ist er immer
     automatisch gewählt (ohne Dropdown-Pfeil). Ansonsten wird beim Start
     der zuletzt gewählte Speaker wiederhergestellt.
+  - Zur Wahl stehen nur Speaker, die gerade im Haushalt zu sehen sind. Welche
+    das sind, liefert jede Abfrage der Wiedergabe nebenbei mit
+    (`MainViewModel.updatePlayers`): Verschwindet ein Speaker (Strom weg,
+    Neustart), fällt er aus dem Dropdown; ist er wieder da, steht er nach
+    der nächsten Abfrage von selbst wieder darin — ohne „Speaker-Liste
+    aktualisieren“ in den Settings. Ist gerade kein Speaker gewählt (etwa weil
+    der einzige auswählbare weg ist), fragt die App trotzdem im selben Takt
+    nach, welche Speaker da sind, und zeigt bis dahin „Gerade ist kein
+    Speaker erreichbar“.
   - **Musik mitnehmen** (`MoveMusic.kt`): Rechts neben dem Speaker ein Knopf
     mit Note und Pfeil, sobald mehr als ein Speaker auswählbar ist (ausgegraut,
     solange nichts geladen ist). Er öffnet „Wo möchtest du weiterhören?“ mit
