@@ -43,8 +43,8 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
-        version = "1.4.1",
-        date = "4. Dezember 2026",
+        version = "1.5.1",
+        date = "6. Dezember 2026",
         sections = listOf(
             ReleaseSection(
                 "Speaker-Auswahl",
@@ -53,7 +53,29 @@ val ReleaseHistory = listOf(
                         "wieder in der Auswahl auf dem Homescreen. Bisher tauchte er erst nach „Speaker-Liste " +
                         "aktualisieren“ in den Einstellungen wieder auf.",
                     "Ist gerade kein freigegebener Speaker erreichbar, steht auf dem Homescreen „Gerade ist kein " +
-                        "Speaker erreichbar“ statt „Es sind noch keine Speaker freigegeben“."
+                        "Speaker erreichbar“ statt „Es sind noch keine Speaker freigegeben“.",
+                    "Im Protokoll steht, wann ein Speaker verschwunden und wann er wieder aufgetaucht ist."
+                )
+            )
+        )
+    ),
+    Release(
+        version = "1.5.0",
+        date = "16. November 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Protokoll",
+                listOf(
+                    "Neu in den Einstellungen: „Protokoll“. Dort steht, welche Fehlermeldungen auf dem " +
+                        "Startbildschirm standen – auch wenn sie längst wieder verschwunden sind und die Kinder " +
+                        "nicht sagen können, was da stand.",
+                    "Zu jeder Fehlermeldung steht, wobei sie kam, wie lange sie zu sehen war und wodurch sie " +
+                        "wieder wegging: die nächste Abfrage hat geklappt, ein Knopfdruck, „Okay“ oder ein anderer Speaker.",
+                    "Auch Probleme ohne Meldung stehen dort, und ob ein neuer Versuch oder ein Ersatzweg geholfen " +
+                        "hat – etwa die Sonos-Cloud statt des WLANs oder eine neu geholte Gruppe.",
+                    "Stürzt die App ab, steht auch das im Protokoll.",
+                    "Der Filter zeigt nur Fehler, auch Probleme im Hintergrund oder alles. Das Protokoll lässt " +
+                        "sich teilen (etwa per E-Mail) und leeren; es bleibt über einen Neustart der App erhalten."
                 )
             )
         )
