@@ -43,23 +43,6 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
-        version = "1.5.1",
-        date = "6. Dezember 2026",
-        sections = listOf(
-            ReleaseSection(
-                "Speaker-Auswahl",
-                listOf(
-                    "War ein Speaker kurz weg (Strom aus, Neustart) und ist wieder da, steht er von selbst " +
-                        "wieder in der Auswahl auf dem Homescreen. Bisher tauchte er erst nach „Speaker-Liste " +
-                        "aktualisieren“ in den Einstellungen wieder auf.",
-                    "Ist gerade kein freigegebener Speaker erreichbar, steht auf dem Homescreen „Gerade ist kein " +
-                        "Speaker erreichbar“ statt „Es sind noch keine Speaker freigegeben“.",
-                    "Im Protokoll steht, wann ein Speaker verschwunden und wann er wieder aufgetaucht ist."
-                )
-            )
-        )
-    ),
-    Release(
         version = "1.5.0",
         date = "16. November 2026",
         sections = listOf(
@@ -76,6 +59,17 @@ val ReleaseHistory = listOf(
                     "Stürzt die App ab, steht auch das im Protokoll.",
                     "Der Filter zeigt nur Fehler, auch Probleme im Hintergrund oder alles. Das Protokoll lässt " +
                         "sich teilen (etwa per E-Mail) und leeren; es bleibt über einen Neustart der App erhalten."
+                )
+            ),
+            ReleaseSection(
+                "Speaker-Auswahl",
+                listOf(
+                    "War ein Speaker kurz weg (Strom aus, Neustart) und ist wieder da, steht er von selbst " +
+                        "wieder in der Auswahl auf dem Homescreen. Bisher tauchte er erst nach „Speaker-Liste " +
+                        "aktualisieren“ in den Einstellungen wieder auf.",
+                    "Ist gerade kein freigegebener Speaker erreichbar, steht auf dem Homescreen „Gerade ist kein " +
+                        "Speaker erreichbar“ statt „Es sind noch keine Speaker freigegeben“.",
+                    "Im Protokoll steht, wann ein Speaker verschwunden und wann er wieder aufgetaucht ist."
                 )
             )
         )
