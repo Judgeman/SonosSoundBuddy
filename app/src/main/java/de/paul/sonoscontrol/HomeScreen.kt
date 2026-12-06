@@ -95,6 +95,8 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     state: UiState,
     speakers: List<SpeakerConfig>,
+    /** Es sind Speaker freigegeben, aber gerade ist keiner davon erreichbar. */
+    speakersUnreachable: Boolean,
     selectedSpeaker: SpeakerConfig?,
     nowPlaying: NowPlaying?,
     maxVolume: Int,
@@ -190,6 +192,7 @@ fun HomeScreen(
                         is UiState.Error -> ErrorContent(state.message, onRetryClick)
                         is UiState.SpeakerList -> SpeakerHomeContent(
                             speakers = speakers,
+                            speakersUnreachable = speakersUnreachable,
                             selectedSpeaker = selectedSpeaker,
                             nowPlaying = nowPlaying,
                             maxVolume = maxVolume,
@@ -396,6 +399,7 @@ private fun ErrorCard(
 @Composable
 private fun SpeakerHomeContent(
     speakers: List<SpeakerConfig>,
+    speakersUnreachable: Boolean,
     selectedSpeaker: SpeakerConfig?,
     nowPlaying: NowPlaying?,
     maxVolume: Int,
@@ -427,7 +431,14 @@ private fun SpeakerHomeContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (speakers.isEmpty()) {
-            HintText("Es sind noch keine Speaker freigegeben.\nÖffne die Einstellungen über das Menü oben rechts.")
+            HintText(
+                if (speakersUnreachable) {
+                    // Die App schaut weiter nach — ist ein Speaker wieder da, steht er gleich hier
+                    "Gerade ist kein Speaker erreichbar.\nSobald er wieder da ist, erscheint er hier von selbst."
+                } else {
+                    "Es sind noch keine Speaker freigegeben.\nÖffne die Einstellungen über das Menü oben rechts."
+                }
+            )
             return@Column
         }
 

@@ -147,6 +147,7 @@ private fun ScreenContent(viewModel: MainViewModel, syncViewModel: SyncViewModel
         Screen.Home -> HomeScreen(
             state = viewModel.uiState,
             speakers = viewModel.selectableSpeakers,
+            speakersUnreachable = viewModel.selectableSpeakersUnreachable,
             selectedSpeaker = viewModel.selectedSpeaker,
             nowPlaying = viewModel.nowPlaying,
             maxVolume = viewModel.selectedMaxVolume,

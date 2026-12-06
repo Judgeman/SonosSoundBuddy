@@ -286,6 +286,10 @@ class MainViewModel(
             return speakerConfigs.filter { it.enabled && it.playerId in available }
         }
 
+    /** Es sind Speaker für den Homescreen freigegeben, nur ist gerade keiner davon im Haushalt zu sehen. */
+    val selectableSpeakersUnreachable: Boolean
+        get() = uiState is UiState.SpeakerList && selectableSpeakers.isEmpty() && speakerConfigs.any { it.enabled }
+
     /** Ids der aktuell erreichbaren Player, oder null wenn die Liste noch nicht geladen ist. */
     val availablePlayerIds: Set<String>?
         get() = (uiState as? UiState.SpeakerList)?.players?.map { it.id }?.toSet()
@@ -563,6 +567,35 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Übernimmt die Speaker, die eine Abfrage gerade im Haushalt gesehen hat — so taucht ein Speaker,
+     * der weg war, von selbst wieder in der Auswahl auf. Nur bei einer Änderung, sonst zeichnet sich
+     * der Homescreen bei jeder Abfrage neu.
+     */
+    private suspend fun updatePlayers(players: List<SonosPlayer>) {
+        val shown = (uiState as? UiState.SpeakerList)?.players ?: return
+        if (players.map { it.id to it.name }.toSet() == shown.map { it.id to it.name }.toSet()) return
+        val shownIds = shown.map { it.id }.toSet()
+        val ids = players.map { it.id }.toSet()
+        val gone = shown.filter { it.id !in ids }.map { it.name }
+        val back = players.filter { it.id !in shownIds }.map { it.name }
+        if (gone.isNotEmpty()) AppLog.w(TAG, "Nicht mehr im Haushalt zu sehen: ${gone.joinToString()}")
+        if (back.isNotEmpty()) AppLog.resolved(TAG, "Wieder im Haushalt zu sehen: ${back.joinToString()}")
+        if (gone.isEmpty() && back.isEmpty()) AppLog.i(TAG, "Speaker umbenannt: ${players.joinToString { it.name }}")
+        // Wie beim Aktualisieren in den Settings: neue Speaker und Namen in die Einstellungen übernehmen
+        try {
+            repository.syncPlayers(players)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Speaker nicht in die Einstellungen übernommen", e)
+        }
+        // Inzwischen abgemeldet oder neu geladen? Dann nichts überschreiben
+        if (uiState !is UiState.SpeakerList) return
+        uiState = UiState.SpeakerList(players)
+        updateSelection()
+    }
+
     /** In den Einstellungen: immer über die Sonos-Cloud steuern oder (wieder) direkt im WLAN. */
     fun changePreferCloud(enabled: Boolean) {
         if (enabled == preferCloud) return
@@ -739,40 +772,50 @@ class MainViewModel(
         if (movingMusic != null) return
         if (!keepPlayback) nowPlaying = null
         clearPlaybackError("die Abfrage der Wiedergabe beginnt neu: $reason")
-        val playerId = selectedPlayerId ?: return
         val c = control ?: return
         if (!isInForeground || screen != Screen.Home) return
+        // Ohne gewählten Speaker — etwa weil der einzige auswählbare gerade weg ist — wird trotzdem
+        // abgefragt, welche Speaker da sind. Sonst tauchte er erst nach „Speaker-Liste aktualisieren“ wieder auf.
+        val playerId = selectedPlayerId
+        // Fürs Protokoll: was hier regelmäßig abgefragt wird
+        val what = if (playerId == null) "Abfrage der Speaker" else "Abfrage der Wiedergabe"
 
         pollJob = viewModelScope.launch {
             var failures = 0
             var failingSinceMillis = 0L
             while (isActive) {
+                // Welche Speaker gerade im Haushalt sind, kommt bei jeder Abfrage nebenbei mit
+                var players: List<SonosPlayer>? = null
                 try {
-                    val pollStartedAt = SystemClock.elapsedRealtime()
-                    var fetched = fetchNowPlaying(c, playerId)
-                    // Wurde die Lautstärke woanders (Sonos-App, Taste am Speaker) über das
-                    // Maximum gestellt, wird sie wieder auf das Maximum begrenzt.
-                    val max = maxVolumeFor(playerId)
-                    val volume = fetched.volume
-                    if (volume != null && volume > max) {
-                        c.setPlayerVolume(playerId, max)
-                        fetched = fetched.copy(volume = max)
-                    }
-                    // Kurz nach einem Befehl kann Sonos noch den alten Stand liefern. Während Musik
-                    // gestartet wird, gibt es Zwischenstände (z. B. erst Titel 1, dann der Zufallstitel) —
-                    // die nicht zeigen. Und keine Abfrage übernehmen, die vor dem Ende eines Befehls begann.
-                    val settled = SystemClock.elapsedRealtime() - lastCommandAtMillis > commandRefreshDelay(c)
-                    if (settled && !isStartingMusic && pollStartedAt > lastCommandAtMillis) {
-                        nowPlaying = fetched
+                    if (playerId == null) {
+                        players = c.getGroups().players
+                    } else {
+                        val pollStartedAt = SystemClock.elapsedRealtime()
+                        var fetched = fetchNowPlaying(c, playerId, onPlayers = { players = it })
+                        // Wurde die Lautstärke woanders (Sonos-App, Taste am Speaker) über das
+                        // Maximum gestellt, wird sie wieder auf das Maximum begrenzt.
+                        val max = maxVolumeFor(playerId)
+                        val volume = fetched.volume
+                        if (volume != null && volume > max) {
+                            c.setPlayerVolume(playerId, max)
+                            fetched = fetched.copy(volume = max)
+                        }
+                        // Kurz nach einem Befehl kann Sonos noch den alten Stand liefern. Während Musik
+                        // gestartet wird, gibt es Zwischenstände (z. B. erst Titel 1, dann der Zufallstitel) —
+                        // die nicht zeigen. Und keine Abfrage übernehmen, die vor dem Ende eines Befehls begann.
+                        val settled = SystemClock.elapsedRealtime() - lastCommandAtMillis > commandRefreshDelay(c)
+                        if (settled && !isStartingMusic && pollStartedAt > lastCommandAtMillis) {
+                            nowPlaying = fetched
+                        }
                     }
                     if (failures > 0) {
-                        val recovery = "die Abfrage der Wiedergabe klappt wieder (nach ${attempts(failures)}, " +
+                        val recovery = "die $what klappt wieder (nach ${attempts(failures)}, " +
                             "${secondsSince(failingSinceMillis)} s)"
                         // Stand eine Meldung da, sagt das Protokoll gleich, dass sie damit verschwunden ist
                         if (playbackError == null) AppLog.resolved(TAG, "Aussetzer ohne Fehlermeldung überstanden: $recovery")
                         clearPlaybackError(recovery, recovered = true)
                     } else {
-                        clearPlaybackError("die nächste Abfrage der Wiedergabe hat geklappt", recovered = true)
+                        clearPlaybackError("die nächste $what hat geklappt", recovered = true)
                     }
                     localFailures = 0
                     failures = 0
@@ -784,10 +827,11 @@ class MainViewModel(
                 } catch (e: Exception) {
                     if (failures++ == 0) failingSinceMillis = SystemClock.elapsedRealtime()
                     // Ohne Zähler im Text: So zählt derselbe Eintrag im Protokoll hoch, statt alle 2 Sekunden einen neuen
-                    AppLog.w(TAG, "Abfrage der Wiedergabe fehlgeschlagen: ${e.message}", e)
+                    AppLog.w(TAG, "$what fehlgeschlagen: ${e.message}", e)
                     // Ein einzelner Aussetzer (wackliges Netz) soll nicht gleich eine Meldung aufpoppen
-                    // lassen — solange noch etwas zu sehen ist, erst ab dem zweiten in Folge
-                    if (nowPlaying == null || failures >= POLL_FAILURES_BEFORE_ERROR) {
+                    // lassen — solange noch etwas zu sehen ist, erst ab dem zweiten in Folge.
+                    // Ohne gewählten Speaker gibt es keine Wiedergabe, die fehlen könnte.
+                    if (playerId != null && (nowPlaying == null || failures >= POLL_FAILURES_BEFORE_ERROR)) {
                         reportPlaybackError(
                             e.message ?: "Wiedergabe konnte nicht geladen werden",
                             during = "Abfrage der Wiedergabe",
@@ -801,6 +845,9 @@ class MainViewModel(
                         reconnectQuietly()
                     }
                 }
+                // Ist ein Speaker wieder da (oder weg), gleich in der Auswahl zeigen. Ändert sich dadurch
+                // die Auswahl, fängt die Abfrage für den neuen Speaker von vorn an und diese hier endet.
+                players?.let { updatePlayers(it) }
                 // Nur ersatzweise über die Cloud? Dann ab und zu wieder das WLAN versuchen
                 if (c === cloudControl && !localClient.preferCloud && !isStartingMusic &&
                     SystemClock.elapsedRealtime() - localTriedAtMillis >= LOCAL_RETRY_INTERVAL_MS
@@ -881,11 +928,21 @@ class MainViewModel(
     private fun musicRefreshDelay(c: SonosControl): Long =
         if (c.path == ControlPath.LOCAL) LOCAL_MUSIC_REFRESH_DELAY_MS else MUSIC_REFRESH_DELAY_MS
 
-    /** Die Wiedergabe hängt an der Gruppe, in der der Player gerade spielt. */
-    private suspend fun findGroup(c: SonosControl, playerId: String): SonosGroup =
-        c.getGroups().groups
+    /**
+     * Die Wiedergabe hängt an der Gruppe, in der der Player gerade spielt. [onPlayers] bekommt nebenbei
+     * alle Speaker, die gerade im Haushalt sind — auch wenn [playerId] nicht mehr dabei ist.
+     */
+    private suspend fun findGroup(
+        c: SonosControl,
+        playerId: String,
+        onPlayers: (List<SonosPlayer>) -> Unit = {}
+    ): SonosGroup {
+        val response = c.getGroups()
+        onPlayers(response.players)
+        return response.groups
             .firstOrNull { playerId in it.playerIds }
             ?: throw SonosApiException("Speaker ist gerade nicht erreichbar")
+    }
 
     /**
      * Führt [block] mit der Gruppe aus, in der [playerId] gerade spielt. Sonos vergibt eine neue
@@ -893,10 +950,15 @@ class MainViewModel(
      * und lehnt sie dann ab (HTTP 410, ERROR_RESOURCE_GONE). Dann nach kurzer Pause mit frisch
      * geholter Gruppe wiederholen, höchstens [GROUP_GONE_ATTEMPTS]-mal.
      */
-    private suspend fun <T> withGroup(c: SonosControl, playerId: String, block: suspend (SonosGroup) -> T): T {
+    private suspend fun <T> withGroup(
+        c: SonosControl,
+        playerId: String,
+        onPlayers: (List<SonosPlayer>) -> Unit = {},
+        block: suspend (SonosGroup) -> T
+    ): T {
         repeat(GROUP_GONE_ATTEMPTS - 1) { attempt ->
             try {
-                return block(findGroup(c, playerId)).also { if (attempt > 0) logGroupFound(playerId, attempt + 1) }
+                return block(findGroup(c, playerId, onPlayers)).also { if (attempt > 0) logGroupFound(playerId, attempt + 1) }
             } catch (e: SonosApiException) {
                 if (!e.isGroupGone) throw e
                 AppLog.w(
@@ -907,7 +969,7 @@ class MainViewModel(
             }
             delay(GROUP_GONE_RETRY_MS)
         }
-        return block(findGroup(c, playerId)).also { logGroupFound(playerId, GROUP_GONE_ATTEMPTS) }
+        return block(findGroup(c, playerId, onPlayers)).also { logGroupFound(playerId, GROUP_GONE_ATTEMPTS) }
     }
 
     private fun logGroupFound(playerId: String, attempt: Int) = AppLog.resolved(
@@ -916,8 +978,12 @@ class MainViewModel(
             "mit der neu geholten Gruppe hat es im $attempt. Versuch geklappt"
     )
 
-    private suspend fun fetchNowPlaying(c: SonosControl, playerId: String): NowPlaying =
-        withGroup(c, playerId) { group -> fetchNowPlaying(c, playerId, group) }
+    private suspend fun fetchNowPlaying(
+        c: SonosControl,
+        playerId: String,
+        onPlayers: (List<SonosPlayer>) -> Unit = {}
+    ): NowPlaying =
+        withGroup(c, playerId, onPlayers) { group -> fetchNowPlaying(c, playerId, group) }
 
     private suspend fun fetchNowPlaying(c: SonosControl, playerId: String, group: SonosGroup): NowPlaying =
         coroutineScope {

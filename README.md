@@ -42,6 +42,15 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
   - Ist in den Settings nur **ein** Speaker freigegeben, ist er immer
     automatisch gewählt (ohne Dropdown-Pfeil). Ansonsten wird beim Start
     der zuletzt gewählte Speaker wiederhergestellt.
+  - Zur Wahl stehen nur Speaker, die gerade im Haushalt zu sehen sind. Welche
+    das sind, liefert jede Abfrage der Wiedergabe nebenbei mit
+    (`MainViewModel.updatePlayers`): Verschwindet ein Speaker (Strom weg,
+    Neustart), fällt er aus dem Dropdown; ist er wieder da, steht er nach
+    der nächsten Abfrage von selbst wieder darin — ohne „Speaker-Liste
+    aktualisieren“ in den Settings. Ist gerade kein Speaker gewählt (etwa weil
+    der einzige auswählbare weg ist), fragt die App trotzdem im selben Takt
+    nach, welche Speaker da sind, und zeigt bis dahin „Gerade ist kein
+    Speaker erreichbar“.
   - **Musik mitnehmen** (`MoveMusic.kt`): Rechts neben dem Speaker ein Knopf
     mit Note und Pfeil, sobald mehr als ein Speaker auswählbar ist (ausgegraut,
     solange nichts geladen ist). Er öffnet „Wo möchtest du weiterhören?“ mit
@@ -284,10 +293,11 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
       die App wurde neu geöffnet. Ebenso, wenn ein neuer Versuch oder ein
       Ersatzweg geholfen hat: neu geholte Gruppe, erneuerte Anmeldung, Titel
       beim zweiten Laden eingereiht, Sonos-Cloud statt WLAN (und zurück),
-      Speaker unter anderer Adresse.
+      Speaker unter anderer Adresse, ein Speaker ist wieder im Haushalt zu sehen.
     - **Problem:** was im Hintergrund nicht geklappt hat, ohne dass eine
       Meldung erschien — einzelne gescheiterte Abfragen, abgelehnte Aufrufe
-      der Sonos-Cloud, Speaker, die im WLAN nicht antworten, Abgleich.
+      der Sonos-Cloud, Speaker, die im WLAN nicht antworten oder ganz aus dem
+      Haushalt verschwunden sind, Abgleich.
     - **Info/Detail:** App-Start, Vorder-/Hintergrund, gedrückte Knöpfe,
       gestartete Musik, Suche im WLAN — um nachzuvollziehen, was vor einem
       Fehler passiert ist.
