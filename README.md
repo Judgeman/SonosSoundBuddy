@@ -433,6 +433,16 @@ diese.
   beim Zurückkommen in den Vordergrund und sonst jede Minute wieder im WLAN.
   Fehlermeldungen nennen dann auch, warum es im WLAN nicht ging. Ein einzelner
   Aussetzer beim Abfragen zeigt noch keine Meldung, erst der zweite in Folge.
+- **Kurze Funklöcher:** Kommt zu einem Speaker gar keine Verbindung zustande
+  (Verbindungsaufbau scheitert oder läuft nach 3 s ab, meist ein paar Sekunden
+  Funkloch am Tablet), versucht die App dieselbe Anfrage nach einer halben
+  Sekunde noch einmal (`LocalSonosClient.retryingConnect`). Das ist auch für
+  Befehle wie „Nächster Titel“ sicher, weil die erste Anfrage den Speaker nie
+  erreicht hat. Antwortet der Speaker zu spät, lehnt er ab oder bricht die
+  Verbindung erst danach ab, bleibt es beim einen Versuch. Nicht beim
+  Durchprobieren gemerkter Adressen — dort kommt gleich die nächste. Im
+  Protokoll steht ein Funkloch je Speaker einmal als Problem und, wenn der
+  zweite Versuch geklappt hat, als Erledigt — nicht je Anfrage.
 - **Gruppe nicht mehr vorhanden:** Die Cloud lehnt eine Gruppen-Id ab, sobald
   sich die Gruppe geändert hat (HTTP 410, `ERROR_RESOURCE_GONE`) — etwa beim
   „Musik mitnehmen“. Die App holt dann die aktuelle Gruppe und wiederholt den

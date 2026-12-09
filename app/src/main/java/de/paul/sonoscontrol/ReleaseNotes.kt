@@ -56,6 +56,15 @@ val ReleaseHistory = listOf(
                 )
             ),
             ReleaseSection(
+                "WLAN",
+                listOf(
+                    "Kommt zu einem Speaker kurz gar keine Verbindung zustande – meist ein paar Sekunden " +
+                        "Funkloch am Tablet –, versucht es die App nach einer halben Sekunde noch einmal, statt " +
+                        "gleich „Der Speaker ist im WLAN gerade nicht erreichbar“ zu zeigen. Ein Tipp der Kinder " +
+                        "klappt dann einfach etwas später. Im Protokoll steht das einmal als Problem und als Erledigt."
+                )
+            ),
+            ReleaseSection(
                 "Protokoll",
                 listOf(
                     "Antwortet im WLAN unter einer Adresse kein Speaker, steht jetzt auch sein Name dabei – " +
