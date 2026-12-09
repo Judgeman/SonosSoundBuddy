@@ -84,6 +84,14 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     die Lautstärke in Prozent.
   - Große Knöpfe für vorherigen Track, Play/Pause und nächsten Track.
     Skip-Knöpfe sind ausgegraut, wenn die Quelle es nicht erlaubt.
+    Play/Pause und Lautstärke zeigen den neuen Stand sofort. Ein Sprung
+    vor oder zurück ist erst zu sehen, wenn Sonos den neuen Titel meldet —
+    bis Sonos ihn angenommen hat, zählen weitere Tipps auf Vor/Zurück
+    nicht (sonst spränge die Musik nach einem Funkloch mehrere Titel
+    weiter), und dauert das länger als eine halbe Sekunde, zeigt der
+    gedrückte Knopf statt des Pfeils einen Ladekreis. Solange ein Befehl
+    unterwegs ist, übernimmt keine Abfrage ihren Stand — er wäre noch der
+    alte, und der Play/Pause-Knopf spränge kurz zurück.
   - Ganz unten der Knopf **„Musik aussuchen“**: öffnet ein großes Popup mit
     der Musikauswahl des Profils — erst die Kategorien als große
     Bild-Kacheln (bei nur einer Kategorie direkt deren Musik), dann die

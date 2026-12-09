@@ -80,6 +80,9 @@ data class NowPlaying(
 /** Die Musik zieht gerade von [from] nach [to] um („Mitnehmen“). */
 data class MovingMusic(val from: SpeakerConfig, val to: SpeakerConfig)
 
+/** Ein Sprung zum nächsten oder vorherigen Titel. */
+enum class SkipDirection { NEXT, PREVIOUS }
+
 class MainViewModel(
     private val tokenStore: TokenStore,
     /** Gemeinsam mit dem Abgleich, damit Tokens nur an einer Stelle erneuert werden. */
@@ -212,6 +215,13 @@ class MainViewModel(
 
     val isStartingMusic: Boolean get() = startingMusic != null
 
+    /**
+     * Welcher Sprung gerade unterwegs ist, bis Sonos ihn angenommen hat (oder er scheitert). Solange
+     * zählen weitere Tipps auf Vor/Zurück nicht, und hängt es, zeigt der Knopf einen Ladekreis.
+     */
+    var skipping: SkipDirection? by mutableStateOf(null)
+        private set
+
     /** Zieht die Musik gerade auf einen anderen Speaker um? Solange sperrt ein Popup den Homescreen. */
     var movingMusic: MovingMusic? by mutableStateOf(null)
         private set
@@ -266,6 +276,12 @@ class MainViewModel(
     private var settingsLoaded = false
     private var pollJob: Job? = null
     private var lastCommandAtMillis = 0L
+
+    /**
+     * Befehle, die gerade unterwegs sind. Solange übernimmt keine Abfrage ihren Stand — er wäre noch der
+     * alte, und z. B. der Play/Pause-Knopf spränge kurz zurück. Nur im Main-Thread.
+     */
+    private var commandsInFlight = 0
     private var volumeJob: Job? = null
     private var profilesLoaded = false
     private var catalogJob: Job? = null
@@ -804,7 +820,7 @@ class MainViewModel(
                         // gestartet wird, gibt es Zwischenstände (z. B. erst Titel 1, dann der Zufallstitel) —
                         // die nicht zeigen. Und keine Abfrage übernehmen, die vor dem Ende eines Befehls begann.
                         val settled = SystemClock.elapsedRealtime() - lastCommandAtMillis > commandRefreshDelay(c)
-                        if (settled && !isStartingMusic && pollStartedAt > lastCommandAtMillis) {
+                        if (settled && !isStartingMusic && commandsInFlight == 0 && pollStartedAt > lastCommandAtMillis) {
                             nowPlaying = fetched
                         }
                     }
@@ -1026,14 +1042,23 @@ class MainViewModel(
         sendGroupCommand(current, if (current.isPlaying) "Pause" else "Abspielen") { c, groupId -> c.togglePlayPause(groupId) }
     }
 
-    fun skipToNext() {
-        val current = nowPlaying ?: return
-        sendGroupCommand(current, "Nächster Titel") { c, groupId -> c.skipToNextTrack(groupId) }
-    }
+    fun skipToNext() = skip(SkipDirection.NEXT, "Nächster Titel") { c, groupId -> c.skipToNextTrack(groupId) }
 
-    fun skipToPrevious() {
+    fun skipToPrevious() = skip(SkipDirection.PREVIOUS, "Vorheriger Titel") { c, groupId -> c.skipToPreviousTrack(groupId) }
+
+    /**
+     * Vor oder zurück. Hängt der Sprung (Funkloch, zweiter Versuch), tippen Kinder gern noch einmal —
+     * kämen alle Tipps an, spränge die Musik danach mehrere Titel weiter. Deshalb zählt erst wieder ein
+     * Tipp, wenn Sonos den Sprung angenommen hat; bei gutem WLAN ist das nach Sekundenbruchteilen.
+     */
+    private fun skip(direction: SkipDirection, what: String, command: suspend (SonosControl, String) -> Unit) {
         val current = nowPlaying ?: return
-        sendGroupCommand(current, "Vorheriger Titel") { c, groupId -> c.skipToPreviousTrack(groupId) }
+        skipping?.let { running ->
+            AppLog.d(TAG, "„$what“ übergangen — „${if (running == SkipDirection.NEXT) "Nächster" else "Vorheriger"} Titel“ ist noch unterwegs")
+            return
+        }
+        skipping = direction
+        sendGroupCommand(current, what, onDone = { skipping = null }, command = command)
     }
 
     /**
@@ -1042,9 +1067,15 @@ class MainViewModel(
      * sie deshalb frisch geholt (kostet kaum Zeit), über die Cloud erst, wenn Sonos die alte Id als
      * nicht mehr vorhanden ablehnt (HTTP 410, ERROR_RESOURCE_GONE) — dann einmal mit der aktuellen.
      */
-    private fun sendGroupCommand(current: NowPlaying, what: String, command: suspend (SonosControl, String) -> Unit) {
-        val playerId = selectedPlayerId ?: return
-        sendPlaybackCommand(what) { c ->
+    private fun sendGroupCommand(
+        current: NowPlaying,
+        what: String,
+        /** Sonos hat den Befehl angenommen oder er ist gescheitert. */
+        onDone: () -> Unit = {},
+        command: suspend (SonosControl, String) -> Unit
+    ) {
+        val playerId = selectedPlayerId ?: return onDone()
+        sendPlaybackCommand(what, onFinished = onDone, onSent = onDone) { c ->
             // Im WLAN kostet die Abfrage kaum Zeit; und die Gruppen-Id vom anderen Weg gilt hier nicht
             if (c.path == ControlPath.LOCAL || current.path != c.path) {
                 withGroup(c, playerId) { command(c, it.id) }
@@ -1080,8 +1111,10 @@ class MainViewModel(
         nowPlaying = current.copy(volume = target)
         volumeJob?.cancel()
         volumeJob = viewModelScope.launch {
-            delay(VOLUME_DEBOUNCE_MS)
+            // Schon während der kurzen Wartezeit: Eine Abfrage zeigte sonst kurz die alte Lautstärke
+            commandsInFlight++
             try {
+                delay(VOLUME_DEBOUNCE_MS)
                 c.setPlayerVolume(playerId, target)
                 lastCommandAtMillis = SystemClock.elapsedRealtime()
             } catch (e: CancellationException) {
@@ -1095,6 +1128,8 @@ class MainViewModel(
                     userAction = true,
                     cause = e
                 )
+            } finally {
+                commandsInFlight--
             }
         }
     }
@@ -1203,7 +1238,13 @@ class MainViewModel(
         lastCommandAtMillis = SystemClock.elapsedRealtime()
         viewModelScope.launch {
             try {
-                command(c)
+                // Hängt der Befehl (Funkloch, zweiter Versuch), zeigte eine Abfrage zwischendurch den alten Stand
+                commandsInFlight++
+                try {
+                    command(c)
+                } finally {
+                    commandsInFlight--
+                }
                 lastCommandAtMillis = SystemClock.elapsedRealtime()
                 onSent()
                 // Sonos braucht einen Moment, bis Track und Status aktualisiert sind

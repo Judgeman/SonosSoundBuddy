@@ -65,6 +65,15 @@ val ReleaseHistory = listOf(
                 )
             ),
             ReleaseSection(
+                "Vor und Zurück",
+                listOf(
+                    "Dauert ein Sprung zum nächsten oder vorherigen Titel länger als eine halbe Sekunde, zeigt " +
+                        "der Knopf einen Ladekreis. Bis Sonos den Sprung angenommen hat, zählen weitere Tipps " +
+                        "nicht – sonst spränge die Musik nach einem Funkloch gleich mehrere Titel weiter.",
+                    "Hängt ein Befehl, springt der Play/Pause-Knopf nicht mehr kurz auf den alten Stand zurück."
+                )
+            ),
+            ReleaseSection(
                 "Protokoll",
                 listOf(
                     "Antwortet im WLAN unter einer Adresse kein Speaker, steht jetzt auch sein Name dabei – " +
