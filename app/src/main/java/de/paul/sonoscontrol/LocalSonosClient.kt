@@ -212,6 +212,18 @@ class LocalSonosClient(context: Context) : SonosControl {
         }
 
     /**
+     * Namen der Speaker zu ihren Adressen, laut letzter Topologie — damit im Protokoll steht, welcher
+     * Speaker nicht geantwortet hat, nicht nur seine IP. Überdauert einen Neustart wie [knownAddresses].
+     */
+    private var addressNames: Map<String, String>
+        get() = prefs.getString(KEY_ADDRESS_NAMES, null)?.lines().orEmpty().mapNotNull { line ->
+            line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { (base, name) -> base to name }
+        }.toMap()
+        set(value) {
+            prefs.edit().putString(KEY_ADDRESS_NAMES, value.entries.joinToString("\n") { "${it.key}\t${it.value}" }).apply()
+        }
+
+    /**
      * Eine Cover-Adresse der Wiedergabe (`http://IP:1400/…`) verrät, wo ein Speaker steht — auch wenn
      * die App gerade über die Cloud steuert. Die nächste Suche im WLAN fragt dort zuerst.
      */
@@ -235,7 +247,7 @@ class LocalSonosClient(context: Context) : SonosControl {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                AppLog.d(TAG, "Speaker unter $base (Adresse aus der Cloud) antwortet nicht: ${e.message}")
+                AppLog.d(TAG, "Speaker ${speakerAt(base)} (Adresse aus der Cloud) antwortet nicht: ${e.message}")
             }
         }
         return null
@@ -482,7 +494,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         } catch (e: LocalSonosException) {
             throw e
         } catch (e: IOException) {
-            AppLog.w(TAG, "Speaker unter $base nicht erreichbar", e)
+            AppLog.w(TAG, "Speaker ${speakerAt(base)} nicht erreichbar", e)
             forgetAddresses(base)
             throw LocalSonosException("Der Sonos-Speaker im WLAN antwortet gerade nicht.")
         }
@@ -714,7 +726,7 @@ class LocalSonosClient(context: Context) : SonosControl {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                AppLog.w(TAG, "Speaker unter $base antwortet nicht", e)
+                AppLog.w(TAG, "Speaker ${speakerAt(base)} antwortet nicht", e)
                 silent += base
             }
             if (speakerBaseUrl == base) speakerBaseUrl = null
@@ -735,8 +747,15 @@ class LocalSonosClient(context: Context) : SonosControl {
 
     private fun logReachedElsewhere(silent: List<String>, base: String) {
         if (silent.isEmpty()) return
-        AppLog.resolved(TAG, "Unter ${silent.joinToString()} antwortete kein Speaker — unter $base ist einer erreichbar")
+        val answered = if (silent.size == 1) "antwortete" else "antworteten"
+        AppLog.resolved(
+            TAG,
+            "Speaker ${silent.joinToString { speakerAt(it) }} $answered nicht — Speaker ${speakerAt(base)} ist erreichbar"
+        )
     }
+
+    /** z. B. „Küche“ unter http://192.168.1.23:1400 — fürs Protokoll; ohne bekannten Namen nur die Adresse. */
+    private fun speakerAt(base: String): String = addressNames[base]?.let { "„$it“ unter $base" } ?: "unter $base"
 
     /** Unter [base] hat ein Speaker geantwortet → für das nächste Mal merken, auch über einen Neustart hinweg. */
     private fun rememberAddress(base: String) {
@@ -749,8 +768,13 @@ class LocalSonosClient(context: Context) : SonosControl {
     private fun remember(base: String, found: List<ZoneMember>): List<ZoneMember> {
         speakerBaseUrl = base
         members = found
-        val addresses = (listOf(base) + found.filterNot { it.invisible }.map { it.baseUrl }).distinct()
+        val visible = found.filterNot { it.invisible }
+        val addresses = (listOf(base) + visible.map { it.baseUrl }).distinct()
         if (addresses != knownAddresses) knownAddresses = addresses
+        val names = visible.mapNotNull { member ->
+            member.name?.replace(LINE_BREAKS, " ")?.trim()?.takeIf { it.isNotEmpty() }?.let { member.baseUrl to it }
+        }.toMap()
+        if (names != addressNames) addressNames = names
         return found
     }
 
@@ -1180,6 +1204,8 @@ class LocalSonosClient(context: Context) : SonosControl {
         private const val PREFS_NAME = "sonos_local"
         private const val KEY_PREFER_CLOUD = "prefer_cloud"
         private const val KEY_ADDRESSES = "speaker_addresses"
+        private const val KEY_ADDRESS_NAMES = "speaker_address_names"
+        private val LINE_BREAKS = Regex("[\\t\\r\\n]+")
         /** So lange wartet die App höchstens auf eine gemerkte Adresse, bevor sie die nächste probiert. */
         private const val PROBE_CONNECT_TIMEOUT_MS = 1_200L
         private const val MAX_PROBED_ADDRESSES = 3

@@ -54,6 +54,13 @@ val ReleaseHistory = listOf(
                         "gegenseitig die Warteschlange aus: Dann kam etwa „Folge 1 steckt nicht mehr in der " +
                         "Playlist“, obwohl sie noch darin war, und am Ende lief womöglich gar nichts."
                 )
+            ),
+            ReleaseSection(
+                "Protokoll",
+                listOf(
+                    "Antwortet im WLAN unter einer Adresse kein Speaker, steht jetzt auch sein Name dabei – " +
+                        "etwa „Küche“ unter http://192.168.178.147:1400 statt nur der Adresse."
+                )
             )
         )
     ),

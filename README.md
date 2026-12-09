@@ -299,7 +299,9 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     - **Problem:** was im Hintergrund nicht geklappt hat, ohne dass eine
       Meldung erschien — einzelne gescheiterte Abfragen, abgelehnte Aufrufe
       der Sonos-Cloud, Speaker, die im WLAN nicht antworten oder ganz aus dem
-      Haushalt verschwunden sind, Abgleich.
+      Haushalt verschwunden sind, Abgleich. Antwortet unter einer Adresse
+      niemand, steht der Name des Speakers dabei, der dort zuletzt war
+      (gemerkt mit den Adressen in `sonos_local`).
     - **Info/Detail:** App-Start, Vorder-/Hintergrund, gedrückte Knöpfe,
       gestartete Musik, Suche im WLAN — um nachzuvollziehen, was vor einem
       Fehler passiert ist.
