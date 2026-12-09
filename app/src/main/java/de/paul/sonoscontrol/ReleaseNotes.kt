@@ -43,6 +43,46 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
+        version = "1.5.1",
+        date = "9. Dezember 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Musik starten",
+                listOf(
+                    "Werden zwei Kacheln fast gleichzeitig angetippt (zwei Finger oder ein schneller " +
+                        "Doppeltipp), startet nur die erste. Bisher starteten beide auf einmal und räumten sich " +
+                        "gegenseitig die Warteschlange aus: Dann kam etwa „Folge 1 steckt nicht mehr in der " +
+                        "Playlist“, obwohl sie noch darin war, und am Ende lief womöglich gar nichts."
+                )
+            ),
+            ReleaseSection(
+                "WLAN",
+                listOf(
+                    "Kommt zu einem Speaker kurz gar keine Verbindung zustande – meist ein paar Sekunden " +
+                        "Funkloch am Tablet –, versucht es die App nach einer halben Sekunde noch einmal, statt " +
+                        "gleich „Der Speaker ist im WLAN gerade nicht erreichbar“ zu zeigen. Ein Tipp der Kinder " +
+                        "klappt dann einfach etwas später. Im Protokoll steht das einmal als Problem und als Erledigt."
+                )
+            ),
+            ReleaseSection(
+                "Vor und Zurück",
+                listOf(
+                    "Dauert ein Sprung zum nächsten oder vorherigen Titel länger als eine halbe Sekunde, zeigt " +
+                        "der Knopf einen Ladekreis. Bis Sonos den Sprung angenommen hat, zählen weitere Tipps " +
+                        "nicht – sonst spränge die Musik nach einem Funkloch gleich mehrere Titel weiter.",
+                    "Hängt ein Befehl, springt der Play/Pause-Knopf nicht mehr kurz auf den alten Stand zurück."
+                )
+            ),
+            ReleaseSection(
+                "Protokoll",
+                listOf(
+                    "Antwortet im WLAN unter einer Adresse kein Speaker, steht jetzt auch sein Name dabei – " +
+                        "etwa „Küche“ unter http://192.168.178.147:1400 statt nur der Adresse."
+                )
+            )
+        )
+    ),
+    Release(
         version = "1.5.0",
         date = "6. Dezember 2026",
         sections = listOf(

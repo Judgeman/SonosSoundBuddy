@@ -84,6 +84,14 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     die Lautstärke in Prozent.
   - Große Knöpfe für vorherigen Track, Play/Pause und nächsten Track.
     Skip-Knöpfe sind ausgegraut, wenn die Quelle es nicht erlaubt.
+    Play/Pause und Lautstärke zeigen den neuen Stand sofort. Ein Sprung
+    vor oder zurück ist erst zu sehen, wenn Sonos den neuen Titel meldet —
+    bis Sonos ihn angenommen hat, zählen weitere Tipps auf Vor/Zurück
+    nicht (sonst spränge die Musik nach einem Funkloch mehrere Titel
+    weiter), und dauert das länger als eine halbe Sekunde, zeigt der
+    gedrückte Knopf statt des Pfeils einen Ladekreis. Solange ein Befehl
+    unterwegs ist, übernimmt keine Abfrage ihren Stand — er wäre noch der
+    alte, und der Play/Pause-Knopf spränge kurz zurück.
   - Ganz unten der Knopf **„Musik aussuchen“**: öffnet ein großes Popup mit
     der Musikauswahl des Profils — erst die Kategorien als große
     Bild-Kacheln (bei nur einer Kategorie direkt deren Musik), dann die
@@ -95,7 +103,9 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     die Musik sofort auf dem gewählten Speaker (die Warteschlange wird
     ersetzt). Solange die Musik startet,
     liegt ein Popup mit Cover, Namen und Ladekreis über dem Homescreen und
-    fängt alle Berührungen und die Zurück-Taste ab. Steht die Kategorie auf
+    fängt alle Berührungen und die Zurück-Taste ab. Tippen Kinder zwei
+    Kacheln fast gleichzeitig an (zwei Finger, Doppeltipp, bevor die Auswahl
+    zu ist), zählt nur die erste; die zweite steht als Detail im Protokoll. Steht die Kategorie auf
     „Kinder entscheiden“, fragen zwei große Bild-Knöpfe: „Der Reihe nach“
     (Entenmama mit Küken in einer Reihe) oder „Durcheinander“ (rollende
     Würfel) — gezeichnet in `OrderIcons.kt`, damit auch Kinder ohne Lesen
@@ -297,7 +307,9 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     - **Problem:** was im Hintergrund nicht geklappt hat, ohne dass eine
       Meldung erschien — einzelne gescheiterte Abfragen, abgelehnte Aufrufe
       der Sonos-Cloud, Speaker, die im WLAN nicht antworten oder ganz aus dem
-      Haushalt verschwunden sind, Abgleich.
+      Haushalt verschwunden sind, Abgleich. Antwortet unter einer Adresse
+      niemand, steht der Name des Speakers dabei, der dort zuletzt war
+      (gemerkt mit den Adressen in `sonos_local`).
     - **Info/Detail:** App-Start, Vorder-/Hintergrund, gedrückte Knöpfe,
       gestartete Musik, Suche im WLAN — um nachzuvollziehen, was vor einem
       Fehler passiert ist.
@@ -429,6 +441,16 @@ diese.
   beim Zurückkommen in den Vordergrund und sonst jede Minute wieder im WLAN.
   Fehlermeldungen nennen dann auch, warum es im WLAN nicht ging. Ein einzelner
   Aussetzer beim Abfragen zeigt noch keine Meldung, erst der zweite in Folge.
+- **Kurze Funklöcher:** Kommt zu einem Speaker gar keine Verbindung zustande
+  (Verbindungsaufbau scheitert oder läuft nach 3 s ab, meist ein paar Sekunden
+  Funkloch am Tablet), versucht die App dieselbe Anfrage nach einer halben
+  Sekunde noch einmal (`LocalSonosClient.retryingConnect`). Das ist auch für
+  Befehle wie „Nächster Titel“ sicher, weil die erste Anfrage den Speaker nie
+  erreicht hat. Antwortet der Speaker zu spät, lehnt er ab oder bricht die
+  Verbindung erst danach ab, bleibt es beim einen Versuch. Nicht beim
+  Durchprobieren gemerkter Adressen — dort kommt gleich die nächste. Im
+  Protokoll steht ein Funkloch je Speaker einmal als Problem und, wenn der
+  zweite Versuch geklappt hat, als Erledigt — nicht je Anfrage.
 - **Gruppe nicht mehr vorhanden:** Die Cloud lehnt eine Gruppen-Id ab, sobald
   sich die Gruppe geändert hat (HTTP 410, `ERROR_RESOURCE_GONE`) — etwa beim
   „Musik mitnehmen“. Die App holt dann die aktuelle Gruppe und wiederholt den
@@ -502,7 +524,10 @@ und ohne Wiederholen (`NORMAL` bzw. `SHUFFLE_NOREPEAT`),
 Titel der Playlist für die Alben kommen ebenfalls vom Speaker (Browse `SQ:<Id>`
 mit Album, Künstler und Cover), sonst aus der Cloud (`getPlaylist`, ohne
 Cover). Fehlen beim Speaker Titel oder kommt gar nichts zurück, bleibt die
-Kategorie, wie sie ist.
+Kategorie, wie sie ist. Die Warteschlange baut immer nur ein Musikstart zur Zeit
+um (`LocalSonosClient.queueLock`, auch für Favoriten und ganze Playlisten): Zwei
+gleichzeitig leerten sie sich gegenseitig, und das erste Album „steckte nicht
+mehr in der Playlist“.
 
 **Cover aus dem Heimnetz:** Die Cloud-API liefert für Sonos-Playlisten nie
 ein Bild und für manche Favoriten keins, das sich laden lässt. Deshalb

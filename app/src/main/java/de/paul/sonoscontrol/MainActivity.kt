@@ -178,7 +178,8 @@ private fun ScreenContent(viewModel: MainViewModel, syncViewModel: SyncViewModel
                     onTogglePlayPause = viewModel::togglePlayPause,
                     onSkipToPrevious = viewModel::skipToPrevious,
                     onSkipToNext = viewModel::skipToNext,
-                    onVolumeChange = viewModel::setVolume
+                    onVolumeChange = viewModel::setVolume,
+                    skipping = { viewModel.skipping }
                 )
             },
             onOpenSettings = viewModel::openSettings,
