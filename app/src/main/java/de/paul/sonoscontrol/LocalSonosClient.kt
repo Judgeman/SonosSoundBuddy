@@ -13,6 +13,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -185,6 +187,12 @@ class LocalSonosClient(context: Context) : SonosControl {
     /** Alle Speaker laut letzter Zonen-Topologie — für die Adressen; null = beim nächsten Mal neu holen. */
     @Volatile
     private var members: List<ZoneMember>? = null
+
+    /**
+     * Die Warteschlange baut immer nur ein Musikstart zur Zeit um: Liefen zwei gleichzeitig, leerte der
+     * zweite sie dem ersten mitten im Einreihen, und der erste fand sein Album nicht mehr darin.
+     */
+    private val queueLock = Mutex()
 
     /**
      * In den Einstellungen gewählt: immer über die Sonos-Cloud steuern, auch wenn die Speaker
@@ -398,7 +406,12 @@ class LocalSonosClient(context: Context) : SonosControl {
      * Ersetzt die Warteschlange des Koordinators durch das, was [enqueue] einreiht (gibt die neue Länge
      * zurück, falls bekannt), und spielt sie ab — der Reihe nach oder zufällig, Wiederholen immer aus.
      */
-    private suspend fun playFromQueue(coordinator: ZoneMember, name: String, shuffle: Boolean, enqueue: suspend () -> Int?) {
+    private suspend fun playFromQueue(
+        coordinator: ZoneMember,
+        name: String,
+        shuffle: Boolean,
+        enqueue: suspend () -> Int?
+    ): Unit = queueLock.withLock {
         val base = coordinator.baseUrl
         // Zufall vom letzten Mal vorher aus, damit die Warteschlange in ihrer Reihenfolge bleibt
         ignoringRefusal { transport(base, "SetPlayMode", "NewPlayMode" to PLAY_MODE_NORMAL) }
@@ -637,7 +650,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         playlistName: String,
         albumName: String,
         shuffle: Boolean
-    ) {
+    ): Unit = queueLock.withLock {
         val base = coordinator.baseUrl
 
         // Zufall und Wiederholen vom letzten Mal vorher aus, damit die Warteschlange in der Reihenfolge

@@ -95,7 +95,9 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     die Musik sofort auf dem gewählten Speaker (die Warteschlange wird
     ersetzt). Solange die Musik startet,
     liegt ein Popup mit Cover, Namen und Ladekreis über dem Homescreen und
-    fängt alle Berührungen und die Zurück-Taste ab. Steht die Kategorie auf
+    fängt alle Berührungen und die Zurück-Taste ab. Tippen Kinder zwei
+    Kacheln fast gleichzeitig an (zwei Finger, Doppeltipp, bevor die Auswahl
+    zu ist), zählt nur die erste; die zweite steht als Detail im Protokoll. Steht die Kategorie auf
     „Kinder entscheiden“, fragen zwei große Bild-Knöpfe: „Der Reihe nach“
     (Entenmama mit Küken in einer Reihe) oder „Durcheinander“ (rollende
     Würfel) — gezeichnet in `OrderIcons.kt`, damit auch Kinder ohne Lesen
@@ -502,7 +504,10 @@ und ohne Wiederholen (`NORMAL` bzw. `SHUFFLE_NOREPEAT`),
 Titel der Playlist für die Alben kommen ebenfalls vom Speaker (Browse `SQ:<Id>`
 mit Album, Künstler und Cover), sonst aus der Cloud (`getPlaylist`, ohne
 Cover). Fehlen beim Speaker Titel oder kommt gar nichts zurück, bleibt die
-Kategorie, wie sie ist.
+Kategorie, wie sie ist. Die Warteschlange baut immer nur ein Musikstart zur Zeit
+um (`LocalSonosClient.queueLock`, auch für Favoriten und ganze Playlisten): Zwei
+gleichzeitig leerten sie sich gegenseitig, und das erste Album „steckte nicht
+mehr in der Playlist“.
 
 **Cover aus dem Heimnetz:** Die Cloud-API liefert für Sonos-Playlisten nie
 ein Bild und für manche Favoriten keins, das sich laden lässt. Deshalb

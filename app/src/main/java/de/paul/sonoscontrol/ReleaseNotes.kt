@@ -43,6 +43,21 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
+        version = "1.5.1",
+        date = "9. Dezember 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Musik starten",
+                listOf(
+                    "Werden zwei Kacheln fast gleichzeitig angetippt (zwei Finger oder ein schneller " +
+                        "Doppeltipp), startet nur die erste. Bisher starteten beide auf einmal und räumten sich " +
+                        "gegenseitig die Warteschlange aus: Dann kam etwa „Folge 1 steckt nicht mehr in der " +
+                        "Playlist“, obwohl sie noch darin war, und am Ende lief womöglich gar nichts."
+                )
+            )
+        )
+    ),
+    Release(
         version = "1.5.0",
         date = "6. Dezember 2026",
         sections = listOf(

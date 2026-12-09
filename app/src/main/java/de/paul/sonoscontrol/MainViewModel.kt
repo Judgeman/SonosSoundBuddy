@@ -1109,6 +1109,12 @@ class MainViewModel(
     fun playMusic(item: MusicItem, shuffle: Boolean? = null, onNewMusicPlayed: () -> Unit = {}) {
         val playerId = selectedPlayerId ?: return
         if (control == null) return
+        // Zwei Kacheln fast gleichzeitig (zwei Finger, Doppeltipp, bevor das Popup zu ist): Nur der erste
+        // Tipp zählt — wie danach, solange das Popup „Musik startet“ alle Berührungen abfängt
+        startingMusic?.let { running ->
+            AppLog.d(TAG, "„${item.name}“ übergangen — „${running.name}“ startet gerade")
+            return
+        }
         // Jetzt merken: Bis Sonos die Musik angenommen hat, könnte schon ein anderes Profil gewählt sein
         val profileSyncId = selectedProfile?.profile?.syncId
         val order = categories
