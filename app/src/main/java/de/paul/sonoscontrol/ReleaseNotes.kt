@@ -44,7 +44,7 @@ data class ReleaseSection(val title: String, val items: List<String>)
 val ReleaseHistory = listOf(
     Release(
         version = "1.5.1",
-        date = "9. Dezember 2026",
+        date = "13. Dezember 2026",
         sections = listOf(
             ReleaseSection(
                 "Musik starten",
