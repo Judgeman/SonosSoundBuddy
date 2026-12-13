@@ -13,6 +13,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,12 +24,15 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.xmlpull.v1.XmlPullParser
 import java.io.IOException
 import java.io.StringReader
+import java.net.ConnectException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.random.Random
@@ -187,6 +192,15 @@ class LocalSonosClient(context: Context) : SonosControl {
     private var members: List<ZoneMember>? = null
 
     /**
+     * Die Warteschlange baut immer nur ein Musikstart zur Zeit um: Liefen zwei gleichzeitig, leerte der
+     * zweite sie dem ersten mitten im Einreihen, und der erste fand sein Album nicht mehr darin.
+     */
+    private val queueLock = Mutex()
+
+    /** Adressen, zu denen gerade ein zweiter Versuch läuft, weil keine Verbindung zustande kam ([retryingConnect]). */
+    private val retrying: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
      * In den Einstellungen gewählt: immer über die Sonos-Cloud steuern, auch wenn die Speaker
      * im WLAN erreichbar sind. Gilt nur für dieses Tablet.
      */
@@ -201,6 +215,18 @@ class LocalSonosClient(context: Context) : SonosControl {
         get() = prefs.getString(KEY_ADDRESSES, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
         set(value) {
             prefs.edit().putString(KEY_ADDRESSES, value.joinToString("\n")).apply()
+        }
+
+    /**
+     * Namen der Speaker zu ihren Adressen, laut letzter Topologie — damit im Protokoll steht, welcher
+     * Speaker nicht geantwortet hat, nicht nur seine IP. Überdauert einen Neustart wie [knownAddresses].
+     */
+    private var addressNames: Map<String, String>
+        get() = prefs.getString(KEY_ADDRESS_NAMES, null)?.lines().orEmpty().mapNotNull { line ->
+            line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { (base, name) -> base to name }
+        }.toMap()
+        set(value) {
+            prefs.edit().putString(KEY_ADDRESS_NAMES, value.entries.joinToString("\n") { "${it.key}\t${it.value}" }).apply()
         }
 
     /**
@@ -227,7 +253,7 @@ class LocalSonosClient(context: Context) : SonosControl {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                AppLog.d(TAG, "Speaker unter $base (Adresse aus der Cloud) antwortet nicht: ${e.message}")
+                AppLog.d(TAG, "Speaker ${speakerAt(base)} (Adresse aus der Cloud) antwortet nicht: ${e.message}")
             }
         }
         return null
@@ -398,7 +424,12 @@ class LocalSonosClient(context: Context) : SonosControl {
      * Ersetzt die Warteschlange des Koordinators durch das, was [enqueue] einreiht (gibt die neue Länge
      * zurück, falls bekannt), und spielt sie ab — der Reihe nach oder zufällig, Wiederholen immer aus.
      */
-    private suspend fun playFromQueue(coordinator: ZoneMember, name: String, shuffle: Boolean, enqueue: suspend () -> Int?) {
+    private suspend fun playFromQueue(
+        coordinator: ZoneMember,
+        name: String,
+        shuffle: Boolean,
+        enqueue: suspend () -> Int?
+    ): Unit = queueLock.withLock {
         val base = coordinator.baseUrl
         // Zufall vom letzten Mal vorher aus, damit die Warteschlange in ihrer Reihenfolge bleibt
         ignoringRefusal { transport(base, "SetPlayMode", "NewPlayMode" to PLAY_MODE_NORMAL) }
@@ -469,7 +500,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         } catch (e: LocalSonosException) {
             throw e
         } catch (e: IOException) {
-            AppLog.w(TAG, "Speaker unter $base nicht erreichbar", e)
+            AppLog.w(TAG, "Speaker ${speakerAt(base)} nicht erreichbar", e)
             forgetAddresses(base)
             throw LocalSonosException("Der Sonos-Speaker im WLAN antwortet gerade nicht.")
         }
@@ -637,7 +668,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         playlistName: String,
         albumName: String,
         shuffle: Boolean
-    ) {
+    ): Unit = queueLock.withLock {
         val base = coordinator.baseUrl
 
         // Zufall und Wiederholen vom letzten Mal vorher aus, damit die Warteschlange in der Reihenfolge
@@ -701,7 +732,7 @@ class LocalSonosClient(context: Context) : SonosControl {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                AppLog.w(TAG, "Speaker unter $base antwortet nicht", e)
+                AppLog.w(TAG, "Speaker ${speakerAt(base)} antwortet nicht", e)
                 silent += base
             }
             if (speakerBaseUrl == base) speakerBaseUrl = null
@@ -722,8 +753,15 @@ class LocalSonosClient(context: Context) : SonosControl {
 
     private fun logReachedElsewhere(silent: List<String>, base: String) {
         if (silent.isEmpty()) return
-        AppLog.resolved(TAG, "Unter ${silent.joinToString()} antwortete kein Speaker — unter $base ist einer erreichbar")
+        val answered = if (silent.size == 1) "antwortete" else "antworteten"
+        AppLog.resolved(
+            TAG,
+            "Speaker ${silent.joinToString { speakerAt(it) }} $answered nicht — Speaker ${speakerAt(base)} ist erreichbar"
+        )
     }
+
+    /** z. B. „Küche“ unter http://192.168.1.23:1400 — fürs Protokoll; ohne bekannten Namen nur die Adresse. */
+    private fun speakerAt(base: String): String = addressNames[base]?.let { "„$it“ unter $base" } ?: "unter $base"
 
     /** Unter [base] hat ein Speaker geantwortet → für das nächste Mal merken, auch über einen Neustart hinweg. */
     private fun rememberAddress(base: String) {
@@ -736,8 +774,13 @@ class LocalSonosClient(context: Context) : SonosControl {
     private fun remember(base: String, found: List<ZoneMember>): List<ZoneMember> {
         speakerBaseUrl = base
         members = found
-        val addresses = (listOf(base) + found.filterNot { it.invisible }.map { it.baseUrl }).distinct()
+        val visible = found.filterNot { it.invisible }
+        val addresses = (listOf(base) + visible.map { it.baseUrl }).distinct()
         if (addresses != knownAddresses) knownAddresses = addresses
+        val names = visible.mapNotNull { member ->
+            member.name?.replace(LINE_BREAKS, " ")?.trim()?.takeIf { it.isNotEmpty() }?.let { member.baseUrl to it }
+        }.toMap()
+        if (names != addressNames) addressNames = names
         return found
     }
 
@@ -1012,16 +1055,53 @@ class LocalSonosClient(context: Context) : SonosControl {
             .header("SOAPACTION", "\"urn:schemas-upnp-org:service:$service:1#$action\"")
             .post(body.toRequestBody("text/xml; charset=\"utf-8\"".toMediaType()))
             .build()
-        client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val code = runCatching { textOf(text, "errorCode")?.trim() }.getOrNull()
-                AppLog.w(TAG, "UPnP $action bei $base: HTTP ${response.code}, Fehler $code")
-                throw LocalSonosException("Der Speaker hat „$action“ abgelehnt (HTTP ${response.code}, Fehler ${code ?: "?"})", code)
+        // Gemerkte Adressen durchprobieren (probeHttp): Dort gleich die nächste fragen statt ein zweites Mal
+        retryingConnect(base, retry = client !== probeHttp) {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val code = runCatching { textOf(text, "errorCode")?.trim() }.getOrNull()
+                    AppLog.w(TAG, "UPnP $action bei $base: HTTP ${response.code}, Fehler $code")
+                    throw LocalSonosException("Der Speaker hat „$action“ abgelehnt (HTTP ${response.code}, Fehler ${code ?: "?"})", code)
+                }
+                text
             }
-            text
         }
     }
+
+    /**
+     * Kam zu [base] gar keine Verbindung zustande — meist ein paar Sekunden Funkloch am Tablet —, ist
+     * [call] nie beim Speaker angekommen. Dann nach kurzer Pause einmal neu versuchen; das ist auch bei
+     * Befehlen wie „Nächster Titel“ oder dem Einreihen sicher. Antwortet der Speaker, aber anders als
+     * erwartet, oder bricht die Verbindung erst danach ab, bleibt es beim einen Versuch.
+     *
+     * Ins Protokoll kommt ein Funkloch je Speaker nur einmal, nicht je Anfrage: Eine Abfrage der
+     * Wiedergabe schickt mehrere Anfragen gleichzeitig ([retrying]).
+     */
+    private suspend fun <T> retryingConnect(base: String, retry: Boolean, call: () -> T): T {
+        try {
+            return call()
+        } catch (e: IOException) {
+            if (!retry || !isConnectFailure(e)) throw e
+            if (retrying.add(base)) AppLog.w(TAG, "Keine Verbindung zum Speaker ${speakerAt(base)} — gleich noch einmal", e)
+        }
+        var answered = false
+        try {
+            delay(CONNECT_RETRY_DELAY_MS)
+            return call().also { answered = true }
+        } finally {
+            // Wer zuerst fertig ist, sagt fürs Protokoll, wie es ausging; scheitert es, meldet das der Aufrufer
+            if (retrying.remove(base) && answered) {
+                AppLog.resolved(TAG, "Speaker ${speakerAt(base)} hat beim zweiten Versuch geantwortet")
+            }
+        }
+    }
+
+    /** Ist die Verbindung gar nicht erst zustande gekommen (nicht: Speaker antwortet nicht rechtzeitig)? */
+    private fun isConnectFailure(e: IOException): Boolean =
+        e is ConnectException || e is NoRouteToHostException ||
+            // Android: „failed to connect to /192.168.1.23 (port 1400) … after 3000ms“, sonst „connect timed out“
+            (e is SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) == true)
 
     /** Text des ersten Elements [tag] (ohne Namespace-Präfix). */
     private fun textOf(xml: String, tag: String): String? {
@@ -1167,8 +1247,12 @@ class LocalSonosClient(context: Context) : SonosControl {
         private const val PREFS_NAME = "sonos_local"
         private const val KEY_PREFER_CLOUD = "prefer_cloud"
         private const val KEY_ADDRESSES = "speaker_addresses"
+        private const val KEY_ADDRESS_NAMES = "speaker_address_names"
+        private val LINE_BREAKS = Regex("[\\t\\r\\n]+")
         /** So lange wartet die App höchstens auf eine gemerkte Adresse, bevor sie die nächste probiert. */
         private const val PROBE_CONNECT_TIMEOUT_MS = 1_200L
+        /** Pause vor dem zweiten Versuch, wenn keine Verbindung zustande kam — ein Funkloch dauert meist nur Sekunden. */
+        private const val CONNECT_RETRY_DELAY_MS = 500L
         private const val MAX_PROBED_ADDRESSES = 3
         private const val RENDERING_CONTROL_PATH = "/MediaRenderer/RenderingControl/Control"
         private val DIDL_FIELDS = setOf("title", "creator", "artist", "albumArtist", "album", "albumArtURI", "streamContent", "class")

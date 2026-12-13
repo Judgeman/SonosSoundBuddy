@@ -83,6 +83,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -639,8 +641,13 @@ class PlaybackControls(
     val onTogglePlayPause: () -> Unit,
     val onSkipToPrevious: () -> Unit,
     val onSkipToNext: () -> Unit,
-    val onVolumeChange: (Int) -> Unit
+    val onVolumeChange: (Int) -> Unit,
+    /** Welcher Sprung gerade unterwegs ist — erst beim Zeichnen der Knöpfe gelesen, damit nur sie neu gezeichnet werden. */
+    val skipping: () -> SkipDirection? = { null }
 )
+
+/** Erst nach so langer Wartezeit zeigt ein Knopf seinen Ladekreis — bei gutem WLAN blitzt er so nicht bei jedem Tipp auf. */
+private const val BUSY_INDICATOR_DELAY_MS = 500L
 
 /**
  * Füllt den restlichen Bildschirm: Das Cover bekommt den gesamten Platz, der
@@ -796,9 +803,16 @@ private fun VolumeLabel(volume: Int, muted: Boolean) {
     }
 }
 
-/** Große, kinderfreundliche Knöpfe: vorheriger Track, Play/Pause, nächster Track. */
+/**
+ * Große, kinderfreundliche Knöpfe: vorheriger Track, Play/Pause, nächster Track. Hängt ein Sprung
+ * (Funkloch), zeigt sein Knopf statt des Pfeils einen Ladekreis — so sehen die Kinder, dass ihr Tipp
+ * angekommen ist, und tippen nicht noch einmal (weitere Tipps zählen so lange ohnehin nicht).
+ */
 @Composable
 private fun PlaybackButtons(nowPlaying: NowPlaying, controls: PlaybackControls) {
+    val skipping = controls.skipping()
+    val previousBusy = delayedBusy(skipping == SkipDirection.PREVIOUS)
+    val nextBusy = delayedBusy(skipping == SkipDirection.NEXT)
     Row(
         horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -809,7 +823,11 @@ private fun PlaybackButtons(nowPlaying: NowPlaying, controls: PlaybackControls) 
             enabled = nowPlaying.canSkipBack,
             modifier = Modifier.size(64.dp)
         ) {
-            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Vorheriger Track", modifier = Modifier.size(40.dp))
+            if (previousBusy) {
+                SkipBusyIndicator()
+            } else {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Vorheriger Track", modifier = Modifier.size(40.dp))
+            }
         }
         FilledIconButton(
             onClick = controls.onTogglePlayPause,
@@ -826,9 +844,39 @@ private fun PlaybackButtons(nowPlaying: NowPlaying, controls: PlaybackControls) 
             enabled = nowPlaying.canSkip,
             modifier = Modifier.size(64.dp)
         ) {
-            Icon(Icons.Rounded.SkipNext, contentDescription = "Nächster Track", modifier = Modifier.size(40.dp))
+            if (nextBusy) {
+                SkipBusyIndicator()
+            } else {
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Nächster Track", modifier = Modifier.size(40.dp))
+            }
         }
     }
+}
+
+/** true, sobald [busy] schon [BUSY_INDICATOR_DELAY_MS] lang gilt; wieder false, sobald es vorbei ist. */
+@Composable
+private fun delayedBusy(busy: Boolean): Boolean {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) {
+        shown = false
+        if (busy) {
+            delay(BUSY_INDICATOR_DELAY_MS)
+            shown = true
+        }
+    }
+    return busy && shown
+}
+
+/** Ladekreis in einem Vor/Zurück-Knopf, so groß und in der Farbe des Pfeils, den er ersetzt. */
+@Composable
+private fun SkipBusyIndicator() {
+    CircularProgressIndicator(
+        color = LocalContentColor.current,
+        strokeWidth = 4.dp,
+        modifier = Modifier
+            .size(32.dp)
+            .semantics { contentDescription = "Springt gerade" }
+    )
 }
 
 private val CoverShape = RoundedCornerShape(28.dp)
