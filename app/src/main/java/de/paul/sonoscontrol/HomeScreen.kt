@@ -116,6 +116,9 @@ fun HomeScreen(
     startingMusic: MusicItem?,
     /** Was das gewählte Profil schon gespielt hat; alles andere zeigt seine Musikauswahl als neu. */
     playedMusic: Set<String>?,
+    /** Die Musikauswahl zeigt nur, was das gewählte Profil noch nie gespielt hat („Neu“ statt „Alle“). */
+    onlyNewMusic: Boolean,
+    onOnlyNewMusicChange: (Boolean) -> Unit,
     onSelectProfile: (Long) -> Unit,
     onPlayMusic: (MusicItem, Boolean?) -> Unit,
     /** Die Musik zieht gerade auf einen anderen Speaker um — solange sperrt ein Popup den Bildschirm. */
@@ -204,6 +207,8 @@ fun HomeScreen(
                             selectedProfile = selectedProfile,
                             isStartingMusic = startingMusic != null,
                             playedMusic = playedMusic,
+                            onlyNewMusic = onlyNewMusic,
+                            onOnlyNewMusicChange = onOnlyNewMusicChange,
                             onSelectProfile = onSelectProfile,
                             onPlayMusic = onPlayMusic,
                             onMoveMusic = onMoveMusic,
@@ -411,6 +416,8 @@ private fun SpeakerHomeContent(
     selectedProfile: ProfileWithMusic?,
     isStartingMusic: Boolean,
     playedMusic: Set<String>?,
+    onlyNewMusic: Boolean,
+    onOnlyNewMusicChange: (Boolean) -> Unit,
     onSelectProfile: (Long) -> Unit,
     onPlayMusic: (MusicItem, Boolean?) -> Unit,
     onMoveMusic: (playerId: String) -> Unit,
@@ -520,6 +527,8 @@ private fun SpeakerHomeContent(
                 profile = selectedProfile,
                 position = musicPickerPositions.getOrPut(selectedProfile.profile.id) { MusicPickerPosition() },
                 playedMusic = playedMusic,
+                onlyNew = onlyNewMusic,
+                onOnlyNewChange = onOnlyNewMusicChange,
                 onPlay = { item, shuffle ->
                     showMusicPicker = false
                     onPlayMusic(item, shuffle)

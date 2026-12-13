@@ -125,6 +125,20 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     danach dazukommt — auch eine Kategorie, die ein Kind später zu sehen
     bekommt, und für ein neu angelegtes Profil alles. Musik, die in der
     Sonos-App gestartet wurde, zählt nicht.
+  - **„Alle“ oder „Neu“** oben in der Musikauswahl, neben „Schließen“: Bei
+    „Neu“ zeigt die Auswahl nur, was das Kind noch nie gespielt hat (also
+    alles mit dem Funkeln), und in der Übersicht nur die Kategorien, in denen
+    so etwas steckt — damit die Kinder in großen Kategorien nicht lange
+    scrollen und suchen müssen. „Neu“ trägt dasselbe Funkeln wie die Cover,
+    „Alle“ das Musik-Symbol; die Wörter stehen nur dabei, wenn das Popup
+    mindestens 720 dp breit ist. Die Wahl gilt je Kind und nur auf diesem
+    Tablet, bleibt über einen Neustart erhalten und wird nicht abgeglichen.
+    „Alle“ und „Neu“ merken sich je ihre eigene Scroll-Position. Ist bei
+    „Neu“ nichts mehr übrig (in der Kategorie oder überhaupt), steht dort
+    „Hier hast du schon alles gehört!“ bzw. „Du hast schon alles gehört!“
+    mit dem Tier des Kindes und einem großen Knopf „Alles zeigen“, der
+    zurück auf „Alle“ schaltet. Was ein Kind gerade gespielt hat, ist beim
+    nächsten Öffnen aus „Neu“ verschwunden.
   - Senkrechte **Lautstärke-Leiste** rechts neben dem Cover mit 10 großen,
     nach oben breiter werdenden Stufen: Tippen oder Ziehen setzt die
     Lautstärke, + / − gehen eine Stufe weiter. Die oberste Stufe ist die
