@@ -334,6 +334,10 @@ class MainViewModel(
             return selectedProfile?.let { played[it.profile.syncId].orEmpty() }
         }
 
+    /** Die Musikauswahl des gewählten Profils zeigt nur, was es noch nie gespielt hat („Neu“ statt „Alle“). */
+    val selectedProfileOnlyNew: Boolean
+        get() = selectedProfileId?.let { it in settings.onlyNewMusicProfiles } == true
+
     val editingProfile: ProfileWithMusic?
         get() = profiles.firstOrNull { it.profile.id == editingProfileId }
 
@@ -730,6 +734,19 @@ class MainViewModel(
         if (profileId == selectedProfileId) return
         selectedProfileId = profileId
         viewModelScope.launch { repository.setLastSelectedProfile(profileId) }
+    }
+
+    /** Die Kinder schalten in der Musikauswahl zwischen „Alle“ und „Neu“ um — je Profil auf diesem Tablet gemerkt. */
+    fun setOnlyNewMusic(onlyNew: Boolean) {
+        val profileId = selectedProfileId ?: return
+        if (onlyNew == selectedProfileOnlyNew) return
+        AppLog.d(TAG, if (onlyNew) "Musikauswahl zeigt nur Neues" else "Musikauswahl zeigt alles")
+        // Gleich umschalten, nicht erst, wenn die Datenbank es zurückmeldet
+        val onlyNewProfiles = settings.onlyNewMusicProfiles
+        settings = settings.copy(
+            onlyNewMusicProfiles = if (onlyNew) onlyNewProfiles + profileId else onlyNewProfiles - profileId
+        )
+        viewModelScope.launch { repository.setOnlyNewMusic(profileId, onlyNew) }
     }
 
     /**

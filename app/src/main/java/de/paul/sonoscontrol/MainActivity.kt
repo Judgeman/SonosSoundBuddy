@@ -161,6 +161,8 @@ private fun ScreenContent(viewModel: MainViewModel, syncViewModel: SyncViewModel
             selectedProfile = viewModel.selectedProfile,
             startingMusic = viewModel.startingMusic,
             playedMusic = viewModel.selectedProfilePlayed,
+            onlyNewMusic = viewModel.selectedProfileOnlyNew,
+            onOnlyNewMusicChange = viewModel::setOnlyNewMusic,
             onSelectProfile = viewModel::selectProfile,
             // Was zum ersten Mal gespielt wurde, gleich an die anderen Tablets weitergeben
             onPlayMusic = { item, shuffle ->

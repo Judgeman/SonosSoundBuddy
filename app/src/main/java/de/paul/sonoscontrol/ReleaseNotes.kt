@@ -43,6 +43,24 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
+        version = "1.6.0",
+        date = "13. Dezember 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Musik aussuchen",
+                listOf(
+                    "Neu oben in der Musikauswahl: „Alle“ oder „Neu“. Bei „Neu“ stehen nur noch die Musik, " +
+                        "die das Kind noch nie gespielt hat, und die Kategorien, in denen so etwas steckt – in " +
+                        "großen Kategorien muss niemand mehr lange scrollen und suchen. „Neu“ trägt dasselbe " +
+                        "bunte Funkeln wie die Cover, damit auch Kinder ohne Lesen es finden.",
+                    "Die Wahl merkt sich das Tablet je Kind, auch nach einem Neustart der App.",
+                    "Ist bei „Neu“ nichts mehr übrig, sagt die Auswahl „Du hast schon alles gehört!“, und ein " +
+                        "großer Knopf „Alles zeigen“ schaltet zurück auf „Alle“."
+                )
+            )
+        )
+    ),
+    Release(
         version = "1.5.1",
         date = "13. Dezember 2026",
         sections = listOf(

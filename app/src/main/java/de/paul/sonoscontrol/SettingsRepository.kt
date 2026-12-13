@@ -17,7 +17,9 @@ data class AppSettings(
     /** Pro Speaker (playerId) die Kategorie, aus der dort zuletzt etwas gestartet wurde — für das Tier am Cover. */
     val lastStartedCategories: Map<String, Long> = emptyMap(),
     /** „Musik hinzufügen“ setzt neue Einträge an den Anfang statt ans Ende der Kategorie. */
-    val addMusicAtStart: Boolean = false
+    val addMusicAtStart: Boolean = false,
+    /** Profile (Id), deren Musikauswahl auf diesem Tablet nur zeigt, was sie noch nie gespielt haben. */
+    val onlyNewMusicProfiles: Set<Long> = emptySet()
 ) {
     val hasPassword: Boolean get() = passwordHash != null && passwordSalt != null
 
@@ -55,7 +57,11 @@ class SettingsRepository(private val database: AppDatabase, private val imageSto
                 .filter { it.key.startsWith(KEY_LAST_CATEGORY_PREFIX) }
                 .mapNotNull { (key, value) -> value.toLongOrNull()?.let { key.removePrefix(KEY_LAST_CATEGORY_PREFIX) to it } }
                 .toMap(),
-            addMusicAtStart = values[KEY_ADD_MUSIC_AT_START] == true.toString()
+            addMusicAtStart = values[KEY_ADD_MUSIC_AT_START] == true.toString(),
+            onlyNewMusicProfiles = values.entries
+                .filter { it.key.startsWith(KEY_ONLY_NEW_MUSIC_PREFIX) && it.value == true.toString() }
+                .mapNotNull { it.key.removePrefix(KEY_ONLY_NEW_MUSIC_PREFIX).toLongOrNull() }
+                .toSet()
         )
     }
 
@@ -140,6 +146,12 @@ class SettingsRepository(private val database: AppDatabase, private val imageSto
     suspend fun setAddMusicAtStart(atStart: Boolean) =
         settingDao.put(AppSetting(KEY_ADD_MUSIC_AT_START, atStart.toString()))
 
+    /** Die Musikauswahl des Profils zeigt auf diesem Tablet nur noch Neues bzw. wieder alles. */
+    suspend fun setOnlyNewMusic(profileId: Long, onlyNew: Boolean) {
+        val key = KEY_ONLY_NEW_MUSIC_PREFIX + profileId
+        if (onlyNew) settingDao.put(AppSetting(key, true.toString())) else settingDao.delete(listOf(key))
+    }
+
     /**
      * Merkt sich, dass das Profil [item] gespielt hat — für die Neu-Markierung und für „Zuletzt
      * gespielt“. true = es war für das Profil bis eben neu.
@@ -200,6 +212,7 @@ class SettingsRepository(private val database: AppDatabase, private val imageSto
         database.withTransaction {
             profileDao.deleteAssignmentsOfProfile(profileId)
             profileDao.deleteProfileRow(profileId)
+            settingDao.delete(listOf(KEY_ONLY_NEW_MUSIC_PREFIX + profileId))
         }
 
     /**
@@ -534,6 +547,8 @@ class SettingsRepository(private val database: AppDatabase, private val imageSto
         /** Plus playerId — je Tablet, wird nicht abgeglichen. */
         private const val KEY_LAST_CATEGORY_PREFIX = "last_category_"
         private const val KEY_ADD_MUSIC_AT_START = "add_music_at_start"
+        /** Plus Profil-Id — „Nur Neues“ in der Musikauswahl, je Tablet, wird nicht abgeglichen. */
+        private const val KEY_ONLY_NEW_MUSIC_PREFIX = "only_new_music_"
         /** Im Dateinamen: das Cover stammt von der Playlist/dem Album selbst, nicht von einem Titel. */
         private const val CONTAINER_COVER_MARK = "-container"
         internal const val KEY_SPEAKERS_SYNCED = "speakers_synced"
