@@ -314,9 +314,12 @@ App in `SonosConfig.kt` eingetragen (siehe unten).
     - **Erledigt:** wodurch ein Problem wieder wegging. Zu jeder Meldung
       steht, nach wie vielen Sekunden sie verschwand und warum: die nächste
       Abfrage oder ein Knopfdruck hat geklappt, „Okay“, ein anderer Speaker,
-      die App wurde neu geöffnet. Ebenso, wenn ein neuer Versuch oder ein
+      die App wurde neu geöffnet. Verschwindet sie mit einer Abfrage, steht
+      dabei, ob der Speaker danach spielt — so ist zu sehen, ob etwa ein
+      abgelehntes „Abspielen“ am Ende doch geklappt hat. Ebenso, wenn ein neuer Versuch oder ein
       Ersatzweg geholfen hat: neu geholte Gruppe, erneuerte Anmeldung, Titel
-      beim zweiten Laden eingereiht, Sonos-Cloud statt WLAN (und zurück),
+      beim zweiten Laden eingereiht, „Play“ beim zweiten Versuch angenommen,
+      Sonos-Cloud statt WLAN (und zurück),
       Speaker unter anderer Adresse, ein Speaker ist wieder im Haushalt zu sehen.
     - **Problem:** was im Hintergrund nicht geklappt hat, ohne dass eine
       Meldung erschien — einzelne gescheiterte Abfragen, abgelehnte Aufrufe
@@ -465,6 +468,14 @@ diese.
   Durchprobieren gemerkter Adressen — dort kommt gleich die nächste. Im
   Protokoll steht ein Funkloch je Speaker einmal als Problem und, wenn der
   zweite Versuch geklappt hat, als Erledigt — nicht je Anfrage.
+- **„Play“ abgelehnt:** Ab und zu lehnt ein Speaker „Play“ ab, ohne dass etwas
+  kaputt ist (HTTP 500, UPnP-Fehler 501 „Action Failed“ — etwa morgens nach
+  einer langen Pause). Dann sieht die App nach einer Sekunde nach: Spielt er
+  doch, ist alles gut, sonst schickt sie „Play“ noch einmal
+  (`LocalSonosClient.sendPlay`, für den Play-Knopf, beim Musikstart und nach
+  dem Mitnehmen). Ein zweites „Play“ schadet nicht. Erst wenn auch das
+  abgelehnt wird, erscheint die Meldung; im Protokoll steht der Fall als
+  Erledigt mit Speaker und Fehlercode.
 - **Gruppe nicht mehr vorhanden:** Die Cloud lehnt eine Gruppen-Id ab, sobald
   sich die Gruppe geändert hat (HTTP 410, `ERROR_RESOURCE_GONE`) — etwa beim
   „Musik mitnehmen“. Die App holt dann die aktuelle Gruppe und wiederholt den

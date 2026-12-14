@@ -819,6 +819,8 @@ class MainViewModel(
             while (isActive) {
                 // Welche Speaker gerade im Haushalt sind, kommt bei jeder Abfrage nebenbei mit
                 var players: List<SonosPlayer>? = null
+                // Fürs Protokoll, falls eine Meldung verschwindet: Spielt der Speaker danach überhaupt?
+                var playingNote = ""
                 try {
                     if (playerId == null) {
                         players = c.getGroups().players
@@ -833,6 +835,9 @@ class MainViewModel(
                             c.setPlayerVolume(playerId, max)
                             fetched = fetched.copy(volume = max)
                         }
+                        val playing = fetched.playbackState == PlaybackStatus.STATE_PLAYING ||
+                            fetched.playbackState == PlaybackStatus.STATE_BUFFERING
+                        playingNote = if (playing) ", der Speaker spielt" else ", der Speaker spielt gerade nicht"
                         // Kurz nach einem Befehl kann Sonos noch den alten Stand liefern. Während Musik
                         // gestartet wird, gibt es Zwischenstände (z. B. erst Titel 1, dann der Zufallstitel) —
                         // die nicht zeigen. Und keine Abfrage übernehmen, die vor dem Ende eines Befehls begann.
@@ -843,12 +848,12 @@ class MainViewModel(
                     }
                     if (failures > 0) {
                         val recovery = "die $what klappt wieder (nach ${attempts(failures)}, " +
-                            "${secondsSince(failingSinceMillis)} s)"
+                            "${secondsSince(failingSinceMillis)} s)$playingNote"
                         // Stand eine Meldung da, sagt das Protokoll gleich, dass sie damit verschwunden ist
                         if (playbackError == null) AppLog.resolved(TAG, "Aussetzer ohne Fehlermeldung überstanden: $recovery")
                         clearPlaybackError(recovery, recovered = true)
                     } else {
-                        clearPlaybackError("die nächste $what hat geklappt", recovered = true)
+                        clearPlaybackError("die nächste $what hat geklappt$playingNote", recovered = true)
                     }
                     localFailures = 0
                     failures = 0

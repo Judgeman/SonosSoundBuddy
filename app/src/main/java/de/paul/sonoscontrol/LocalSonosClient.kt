@@ -327,7 +327,7 @@ class LocalSonosClient(context: Context) : SonosControl {
                 transport(base, "Stop")
             }
         } else {
-            transport(base, "Play", "Speed" to "1")
+            sendPlay(base)
         }
     }
 
@@ -335,7 +335,7 @@ class LocalSonosClient(context: Context) : SonosControl {
 
     override suspend fun skipToPreviousTrack(groupId: String) = onSpeaker<Unit>(groupId) { transport(it.baseUrl, "Previous") }
 
-    override suspend fun play(groupId: String) = onSpeaker<Unit>(groupId) { transport(it.baseUrl, "Play", "Speed" to "1") }
+    override suspend fun play(groupId: String) = onSpeaker<Unit>(groupId) { sendPlay(it.baseUrl) }
 
     /** Der Speaker folgt ab jetzt dem Koordinator der Gruppe ([groupId] ist dessen Kennung). */
     override suspend fun addToGroup(groupId: String, playerId: String) = onSpeaker<Unit>(playerId) { player ->
@@ -399,7 +399,7 @@ class LocalSonosClient(context: Context) : SonosControl {
                 onSpeaker<Unit>(groupId) { coordinator ->
                     if (DIRECT_PLAY_PREFIXES.any { uri.startsWith(it) }) {
                         transport(coordinator.baseUrl, "SetAVTransportURI", "CurrentURI" to uri, "CurrentURIMetaData" to metadata)
-                        transport(coordinator.baseUrl, "Play", "Speed" to "1")
+                        sendPlay(coordinator.baseUrl)
                     } else {
                         playFromQueue(coordinator, item.name, shuffle) { enqueue(coordinator.baseUrl, uri, metadata) }
                     }
@@ -442,7 +442,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         // Im Zufallsmodus auch mit einem zufälligen Titel beginnen, sonst der Reihe nach von vorn
         val first = if (shuffle && length != null && length > 1) Random.nextInt(length) + 1 else 1
         ignoringRefusal { transport(base, "Seek", "Unit" to "TRACK_NR", "Target" to first.toString()) }
-        transport(base, "Play", "Speed" to "1")
+        sendPlay(base)
     }
 
     /** Reiht [uri] am Ende der Warteschlange ein; Ergebnis: ihre neue Länge, falls genannt. */
@@ -523,6 +523,31 @@ class LocalSonosClient(context: Context) : SonosControl {
 
     private suspend fun rendering(base: String, action: String, vararg arguments: Pair<String, String>): String =
         soap(base, RENDERING_CONTROL_PATH, "RenderingControl", action, "InstanceID" to "0", *arguments)
+
+    /**
+     * „Play“ an den Speaker unter [base]. Ab und zu lehnt Sonos es ab, ohne dass etwas kaputt ist —
+     * etwa morgens nach einer langen Pause (HTTP 500, UPnP-Fehler 501 „Action Failed“); kurz danach
+     * klappt es. Deshalb nach [PLAY_RETRY_DELAY_MS] nachsehen: Spielt er doch, ist alles gut, sonst
+     * einmal neu versuchen — ein zweites „Play“ schadet nicht. Lehnt er auch das ab, kommt die Meldung.
+     */
+    private suspend fun sendPlay(base: String) {
+        val refusal = try {
+            transport(base, "Play", "Speed" to "1")
+            return
+        } catch (e: LocalSonosException) {
+            e
+        }
+        AppLog.d(TAG, "Speaker ${speakerAt(base)} hat „Play“ abgelehnt (Fehler ${refusal.errorCode ?: "?"}) — gleich noch einmal")
+        delay(PLAY_RETRY_DELAY_MS)
+        val state = ignoringRefusal { textOf(transport(base, "GetTransportInfo"), "CurrentTransportState")?.trim() }
+        val how = if (state == "PLAYING" || state == "TRANSITIONING") {
+            "spielt aber trotzdem"
+        } else {
+            transport(base, "Play", "Speed" to "1")
+            "beim zweiten Versuch hat es geklappt"
+        }
+        AppLog.resolved(TAG, "Speaker ${speakerAt(base)} hatte „Play“ abgelehnt (Fehler ${refusal.errorCode ?: "?"}) — $how")
+    }
 
     /**
      * Was gerade läuft, aus GetPositionInfo (der Titel) und GetMediaInfo (die Quelle, z. B. der
@@ -710,7 +735,7 @@ class LocalSonosClient(context: Context) : SonosControl {
         // Im Zufallsmodus auch mit einem zufälligen Titel beginnen, sonst der Reihe nach von vorn
         val first = if (shuffle) Random.nextInt(keep.size) + 1 else 1
         transport(base, "Seek", "Unit" to "TRACK_NR", "Target" to first.toString())
-        transport(base, "Play", "Speed" to "1")
+        sendPlay(base)
     }
 
     /**
@@ -1309,6 +1334,8 @@ class LocalSonosClient(context: Context) : SonosControl {
         private const val MAX_BROWSE_ITEMS = 10_000
         private const val QUEUE_FILL_TIMEOUT_MS = 4_000L
         private const val QUEUE_FILL_POLL_MS = 300L
+        /** So lange nach einem abgelehnten „Play“ warten, bevor die App nachsieht und es noch einmal versucht. */
+        private const val PLAY_RETRY_DELAY_MS = 1_000L
         /** UPnP-Fehler „No such object“: Die Playlist gibt es auf dem Speaker nicht (mehr). */
         private const val ERROR_NO_SUCH_OBJECT = "701"
         const val NO_SPEAKER_MESSAGE = "Kein Sonos-Speaker im WLAN gefunden. Ist das Tablet im selben WLAN wie die Speaker?"

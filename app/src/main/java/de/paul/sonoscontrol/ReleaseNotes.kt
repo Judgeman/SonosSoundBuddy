@@ -43,6 +43,25 @@ data class ReleaseSection(val title: String, val items: List<String>)
  */
 val ReleaseHistory = listOf(
     Release(
+        version = "1.6.1",
+        date = "14. Dezember 2026",
+        sections = listOf(
+            ReleaseSection(
+                "Abspielen",
+                listOf(
+                    "Ab und zu lehnt ein Speaker „Play“ ab, obwohl alles in Ordnung ist – etwa morgens nach " +
+                        "einer langen Pause (Fehler 501). Bisher blitzte dann kurz der SoundBuddy mit „Der Speaker " +
+                        "hat „Play“ abgelehnt“ auf. Jetzt schaut die App eine Sekunde später nach: Spielt der " +
+                        "Speaker doch, ist alles gut, sonst versucht sie es noch einmal. Die Meldung kommt erst, " +
+                        "wenn auch das nicht klappt. Das gilt für den Play-Knopf, beim Starten von Musik und " +
+                        "nach dem Mitnehmen.",
+                    "Verschwindet eine Fehlermeldung, weil die nächste Abfrage geklappt hat, steht im Protokoll " +
+                        "jetzt auch, ob der Speaker danach spielt."
+                )
+            )
+        )
+    ),
+    Release(
         version = "1.6.0",
         date = "13. Dezember 2026",
         sections = listOf(
